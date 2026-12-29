@@ -247,7 +247,7 @@ def preview(parts, solid, path):
     plt.savefig(path, dpi=120, facecolor=cream); plt.close()
 
 # ---------- mascot mode ----------
-def build_mascot(image, palette_hex, charm_h, pt, relief):
+def build_mascot(image, palette_hex, charm_h, pt, relief, raise_darkest=False):
     img = cv2.cvtColor(cv2.imread(image), cv2.COLOR_BGR2RGB); H, W = img.shape[:2]
     ff = img.copy(); ffm = np.zeros((H+2, W+2), np.uint8)
     for seed in [(0, 0), (W-1, 0), (0, H-1), (W-1, H-1)]:
@@ -291,7 +291,7 @@ def build_mascot(image, palette_hex, charm_h, pt, relief):
     parts = [("base", hexp(palette_hex[0]), extrude([base_poly], pt))]
     darkest = int(np.argmin([sum(hexp(h)) for h in palette_hex]))
     for pi, pl in region.items():
-        if pi == darkest: continue          # darkest colour stays as the base layer
+        if pi == darkest and not raise_darkest: continue   # darkest colour stays as the base layer (unless raised flush)
         m = extrude(pl, relief, pt)
         if m is not None: parts.append((f"c{pi}", hexp(palette_hex[pi]), m))
     return parts
@@ -328,6 +328,8 @@ def main():
     # mascot mode
     ap.add_argument("--palette", default="#141414,#5F632F,#EBD6AA,#D43122",
                     help="comma hex list; first = base/darkest layer")
+    ap.add_argument("--raise-darkest", action="store_true",
+                    help="mascot mode: also raise the darkest colour to relief height (flush with other colours) instead of leaving it recessed at the base plate")
     args = ap.parse_args()
 
     if args.mode == "logo":
@@ -342,7 +344,7 @@ def main():
             m = extrude(clipped, args.relief, args.plate_thick) if clipped else None
             if m is not None: parts.append((key, hexp(col), m))
     else:
-        parts = build_mascot(args.image, args.palette.split(","), args.width, args.plate_thick, args.relief)
+        parts = build_mascot(args.image, args.palette.split(","), args.width, args.plate_thick, args.relief, args.raise_darkest)
 
     finish(parts, args.name, args.out)
 
